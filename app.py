@@ -211,15 +211,15 @@ def main_ui():
         if not patients:
             st.info("No patients found.")
         else:
+            # Robust DataFrame creation
             df = pd.DataFrame([{
-            "Patient ID": r["patient_id"],
-            "Name": r["name"],
-            "Father's Name": r["father_name"],
-            "DOB": r["dob"],
-            "Address": r["address"],
-            "Last Visit": r["last_visit"] if r["last_visit"] else ""
+                "Patient ID": r["patient_id"] if r["patient_id"] else "",
+                "Name": r["name"] if r["name"] else "",
+                "Father's Name": r["father_name"] if r["father_name"] else "",
+                "DOB": r["dob"] if r["dob"] else "",
+                "Address": r["address"] if r["address"] else "",
+                "Last Visit": r["last_visit"] if r["last_visit"] else ""
             } for r in patients])
-
             st.dataframe(df, height=300)
 
             options = {f"{r['patient_id']} — {r['name']}": r["id"] for r in patients}
@@ -228,46 +228,17 @@ def main_ui():
                 pid = options[sel]
                 p = get_patient_by_dbid(pid)
                 st.subheader(f"🧍 {p['name']} (ID: {p['patient_id']})")
-                st.markdown(f"**Father's Name:** {p['father_name']}  \n**DOB:** {p['dob']}  \n**Address:** {p['address']}")
+                st.markdown(f"**Father's Name:** {p['father_name'] if p['father_name'] else ''}  \n**DOB:** {p['dob'] if p['dob'] else ''}  \n**Address:** {p['address'] if p['address'] else ''}")
 
                 visits = get_visits(pid)
                 if visits:
                     st.markdown("### Visit History")
                     for v in visits:
                         with st.expander(f"🗓️ {v['visit_date']} — Treatment Summary"):
-                            st.write(f"**Treatment:** {v['treatment']}")
-                            st.write(f"**Medications:** {v['medications']}")
-                            st.write(f"**Next Appointment:** {v['next_appointment']}")
-                            st.write(f"**Notes:** {v['notes']}")
+                            st.write(f"**Treatment:** {v['treatment'] if v['treatment'] else ''}")
+                            st.write(f"**Medications:** {v['medications'] if v['medications'] else ''}")
+                            st.write(f"**Next Appointment:** {v['next_appointment'] if v['next_appointment'] else ''}")
+                            st.write(f"**Notes:** {v['notes'] if v['notes'] else ''}")
                             if st.button(f"❌ Delete this visit (ID {v['id']})", key=f"delv_{v['id']}"):
                                 delete_visit(v["id"])
-                                st.success("Visit deleted.")
-                                st.rerun()
-
-                else:
-                    st.info("No visits yet.")
-
-                st.markdown("---")
-                st.subheader("Add Follow-up Visit")
-                with st.form("add_visit"):
-                    vd_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
-                    tr = st.text_area("Treatment")
-                    md = st.text_area("Medications")
-                    nx_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
-                    nt = st.text_area("Notes")
-                    sub = st.form_submit_button("Add Visit")
-                    if sub:
-                        add_visit(pid, vd_str.strip(), tr.strip(), md.strip(), nx_str.strip(), nt.strip())
-                        st.success("Visit added.")
-                        st.rerun()
-
-                if st.button(f"🗑️ Delete this patient and all visits", key=f"delp_{pid}"):
-                    delete_patient(pid)
-                    st.success("Patient deleted.")
-                    st.rerun()
-
-# ---------- RUN ----------
-if not st.session_state.logged_in:
-    login_ui()
-else:
-    main_ui()
+                                st.success("Visit
