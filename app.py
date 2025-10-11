@@ -155,7 +155,7 @@ def logout():
 
 # ---------- LOGIN ----------
 def login_ui():
-    st.title("🦷 Santhi Dental Clinic Login")
+    st.title("🦷 Dental Clinic Login")
     with st.form("login"):
         u = st.text_input("Username")
         p = st.text_input("Password", type="password")
