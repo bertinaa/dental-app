@@ -2,6 +2,7 @@
 import streamlit as st
 import sqlite3
 from sqlite3 import Connection
+from datetime import datetime
 
 # ---------- DATABASE ----------
 DB_PATH = "dental_app.db"
@@ -162,7 +163,6 @@ if "username" not in st.session_state:
 def logout():
     st.session_state.logged_in = False
     st.session_state.username = None
-    st.experimental_rerun()
 
 # ---------- LOGIN ----------
 def login_ui():
@@ -178,10 +178,8 @@ def login_ui():
                 st.success("Logged in successfully!")
             else:
                 st.error("Invalid admin credentials.")
-    # Trigger rerun only once after form is processed
     if st.session_state.logged_in:
-        st.experimental_rerun()
-
+        main_ui()
 
 # ---------- MAIN ----------
 def main_ui():
@@ -189,10 +187,12 @@ def main_ui():
     st.sidebar.write(f"👤 {st.session_state.username}")
     if st.sidebar.button("Logout"):
         logout()
+        st.experimental_rerun()
 
     menu = st.sidebar.radio("Options", ["Add New Patient", "Update Existing Patient", "Delete Visit"])
-
     import pandas as pd
+
+    today_str = datetime.today().strftime("%d/%m/%Y")
 
     # -------------------- ADD NEW PATIENT --------------------
     if menu == "Add New Patient":
@@ -201,14 +201,14 @@ def main_ui():
             pid = st.text_input("Patient ID (unique)")
             name = st.text_input("Patient Name")
             fname = st.text_input("Father's / Guardian's Name")
-            dob_str = st.text_input("Date of Birth (dd/mm/yyyy)", value="01/01/2000")
+            dob_str = st.text_input("Date of Birth (dd/mm/yyyy)", value=today_str)
             addr = st.text_area("Address")
 
             st.subheader("Visit Details")
-            vdate_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
+            vdate_str = st.text_input("Visit Date (dd/mm/yyyy)", value=today_str)
             treat = st.text_area("Treatment undergone")
             meds = st.text_area("Medications prescribed")
-            nexta_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
+            nexta_str = st.text_input("Next Appointment (dd/mm/yyyy)", value=today_str)
             notes = st.text_area("Notes (optional)")
 
             sub = st.form_submit_button("Save")
@@ -250,17 +250,17 @@ def main_ui():
                 st.markdown("---")
                 st.subheader("Add Follow-up Visit / Update Info")
                 with st.form("update_patient"):
-                    # Optionally update profile info
+                    # Update profile info
                     name_upd = st.text_input("Patient Name", value=p["name"])
                     fname_upd = st.text_input("Father's Name", value=p["father_name"] if p["father_name"] else "")
-                    dob_upd = st.text_input("Date of Birth (dd/mm/yyyy)", value=p["dob"] if p["dob"] else "")
+                    dob_upd = st.text_input("Date of Birth (dd/mm/yyyy)", value=p["dob"] if p["dob"] else today_str)
                     addr_upd = st.text_area("Address", value=p["address"] if p["address"] else "")
 
                     # Add new visit
-                    vd_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
+                    vd_str = st.text_input("Visit Date (dd/mm/yyyy)", value=today_str)
                     tr = st.text_area("Treatment")
                     md = st.text_area("Medications")
-                    nx_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
+                    nx_str = st.text_input("Next Appointment (dd/mm/yyyy)", value=today_str)
                     nt = st.text_area("Notes")
 
                     sub = st.form_submit_button("Update & Add Visit")
