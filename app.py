@@ -51,14 +51,14 @@ def verify_admin(username, password):
     return username == ADMIN_USERNAME and password == ADMIN_PASSWORD
 
 # ---------- PATIENTS ----------
-def add_patient(pid, name, fname, dob, addr):
+def add_patient(pid, name, fname, dob_str, addr):
     conn = get_db()
     cur = conn.cursor()
     try:
         cur.execute("""
         INSERT INTO patients (patient_id, name, father_name, dob, address, created_at)
         VALUES (?, ?, ?, ?, ?, ?)
-        """, (pid, name, fname, dob, addr, datetime.utcnow().isoformat()))
+        """, (pid, name, fname, dob_str, addr, datetime.utcnow().isoformat()))
         conn.commit()
         return True, "Patient added."
     except sqlite3.IntegrityError:
@@ -115,13 +115,13 @@ def delete_patient(dbid):
     conn.close()
 
 # ---------- VISITS ----------
-def add_visit(pid, vdate, treat, meds, nexta, notes):
+def add_visit(pid, vdate_str, treat, meds, nexta_str, notes):
     conn = get_db()
     cur = conn.cursor()
     cur.execute("""
     INSERT INTO visits (patient_db_id, visit_date, treatment, medications, next_appointment, notes, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (pid, vdate, treat, meds, nexta, notes, datetime.utcnow().isoformat()))
+    """, (pid, vdate_str, treat, meds, nexta_str, notes, datetime.utcnow().isoformat()))
     conn.commit()
     conn.close()
 
@@ -220,7 +220,7 @@ def main_ui():
                 "Patient ID": r["patient_id"],
                 "Name": r["name"],
                 "Father's Name": r["father_name"],
-                "DOB": r["dob"],
+                "DOB": r["dob"],  # Already stored as dd/mm/yyyy
                 "Address": r["address"],
                 "Last Visit": r["last_visit"]
             } for r in patients])
