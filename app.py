@@ -176,9 +176,12 @@ def login_ui():
                 st.session_state.logged_in = True
                 st.session_state.username = u
                 st.success("Logged in successfully!")
-                st.experimental_rerun()
             else:
                 st.error("Invalid admin credentials.")
+    # Trigger rerun only once after form is processed
+    if st.session_state.logged_in:
+        st.experimental_rerun()
+
 
 # ---------- MAIN ----------
 def main_ui():
