@@ -64,6 +64,25 @@ def add_patient(pid, name, fname, dob_str, addr):
     finally:
         conn.close()
 
+def update_patient_info(dbid, name=None, fname=None, dob=None, addr=None):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM patients WHERE id=?", (dbid,))
+    p = cur.fetchone()
+    if not p:
+        conn.close()
+        return False
+    name = name if name else p["name"]
+    fname = fname if fname else p["father_name"]
+    dob = dob if dob else p["dob"]
+    addr = addr if addr else p["address"]
+    cur.execute("""
+    UPDATE patients SET name=?, father_name=?, dob=?, address=? WHERE id=?
+    """, (name, fname, dob, addr, dbid))
+    conn.commit()
+    conn.close()
+    return True
+
 def get_patient_by_id(pid):
     conn = get_db()
     cur = conn.cursor()
@@ -104,14 +123,6 @@ def list_patients(search=""):
     conn.close()
     return rows
 
-def delete_patient(dbid):
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM visits WHERE patient_db_id=?", (dbid,))
-    cur.execute("DELETE FROM patients WHERE id=?", (dbid,))
-    conn.commit()
-    conn.close()
-
 # ---------- VISITS ----------
 def add_visit(pid, vdate_str, treat, meds, nexta_str, notes):
     conn = get_db()
@@ -151,7 +162,7 @@ if "username" not in st.session_state:
 def logout():
     st.session_state.logged_in = False
     st.session_state.username = None
-    st.rerun()
+    st.experimental_rerun()
 
 # ---------- LOGIN ----------
 def login_ui():
@@ -165,7 +176,7 @@ def login_ui():
                 st.session_state.logged_in = True
                 st.session_state.username = u
                 st.success("Logged in successfully!")
-                st.rerun()
+                st.experimental_rerun()
             else:
                 st.error("Invalid admin credentials.")
 
@@ -176,10 +187,13 @@ def main_ui():
     if st.sidebar.button("Logout"):
         logout()
 
-    menu = st.sidebar.radio("Navigation", ["Home", "Log / Search Patients"])
+    menu = st.sidebar.radio("Options", ["Add New Patient", "Update Existing Patient", "Delete Visit"])
 
-    if menu == "Home":
-        st.header("➕ Add Patient Details")
+    import pandas as pd
+
+    # -------------------- ADD NEW PATIENT --------------------
+    if menu == "Add New Patient":
+        st.header("➕ Add New Patient")
         with st.form("add_patient"):
             pid = st.text_input("Patient ID (unique)")
             name = st.text_input("Patient Name")
@@ -200,19 +214,18 @@ def main_ui():
                 if ok:
                     pat = get_patient_by_id(pid.strip())
                     add_visit(pat["id"], vdate_str.strip(), treat.strip(), meds.strip(), nexta_str.strip(), notes.strip())
-                    st.success("Patient and visit saved.")
+                    st.success("Patient and first visit saved.")
                 else:
                     st.warning(msg)
 
-    elif menu == "Log / Search Patients":
-        st.header("🧾 Patient Log")
-        q = st.text_input("Search by name or ID")
+    # -------------------- UPDATE EXISTING PATIENT --------------------
+    elif menu == "Update Existing Patient":
+        st.header("✏️ Update Existing Patient / Add Visit")
+        q = st.text_input("Search patient by Name or ID")
         patients = list_patients(q)
         if not patients:
             st.info("No patients found.")
         else:
-            # Robust DataFrame creation
-            import pandas as pd
             df = pd.DataFrame([{
                 "Patient ID": r["patient_id"] if r["patient_id"] else "",
                 "Name": r["name"] if r["name"] else "",
@@ -224,50 +237,55 @@ def main_ui():
             st.dataframe(df, height=300)
 
             options = {f"{r['patient_id']} — {r['name']}": r["id"] for r in patients}
-            sel = st.selectbox("Select patient to view details", [""] + list(options.keys()))
+            sel = st.selectbox("Select patient to update", [""] + list(options.keys()))
             if sel:
                 pid = options[sel]
                 p = get_patient_by_dbid(pid)
                 st.subheader(f"🧍 {p['name']} (ID: {p['patient_id']})")
                 st.markdown(f"**Father's Name:** {p['father_name'] if p['father_name'] else ''}  \n**DOB:** {p['dob'] if p['dob'] else ''}  \n**Address:** {p['address'] if p['address'] else ''}")
 
-                visits = get_visits(pid)
-                if visits:
-                    st.markdown("### Visit History")
-                    for v in visits:
-                        with st.expander(f"🗓️ {v['visit_date']} — Treatment Summary"):
-                            st.write(f"**Treatment:** {v['treatment'] if v['treatment'] else ''}")
-                            st.write(f"**Medications:** {v['medications'] if v['medications'] else ''}")
-                            st.write(f"**Next Appointment:** {v['next_appointment'] if v['next_appointment'] else ''}")
-                            st.write(f"**Notes:** {v['notes'] if v['notes'] else ''}")
-                            if st.button(f"❌ Delete this visit (ID {v['id']})", key=f"delv_{v['id']}"):
-                                delete_visit(v["id"])
-                                st.success("Visit deleted.")
-                                st.experimental_rerun()
-                else:
-                    st.info("No visits yet.")
-
                 st.markdown("---")
-                st.subheader("Add Follow-up Visit")
-                with st.form("add_visit"):
+                st.subheader("Add Follow-up Visit / Update Info")
+                with st.form("update_patient"):
+                    # Optionally update profile info
+                    name_upd = st.text_input("Patient Name", value=p["name"])
+                    fname_upd = st.text_input("Father's Name", value=p["father_name"] if p["father_name"] else "")
+                    dob_upd = st.text_input("Date of Birth (dd/mm/yyyy)", value=p["dob"] if p["dob"] else "")
+                    addr_upd = st.text_area("Address", value=p["address"] if p["address"] else "")
+
+                    # Add new visit
                     vd_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
                     tr = st.text_area("Treatment")
                     md = st.text_area("Medications")
                     nx_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
                     nt = st.text_area("Notes")
-                    sub = st.form_submit_button("Add Visit")
+
+                    sub = st.form_submit_button("Update & Add Visit")
                     if sub:
-                        add_visit(pid, vd_str.strip(), tr.strip(), md.strip(), nx_str.strip(), nt.strip())
-                        st.success("Visit added.")
+                        update_patient_info(pid, name_upd.strip(), fname_upd.strip(), dob_upd.strip(), addr_upd.strip())
+                        if vd_str.strip() and (tr.strip() or md.strip() or nx_str.strip() or nt.strip()):
+                            add_visit(pid, vd_str.strip(), tr.strip(), md.strip(), nx_str.strip(), nt.strip())
+                        st.success("Patient info updated and visit added.")
                         st.experimental_rerun()
 
-                if st.button(f"🗑️ Delete this patient and all visits", key=f"delp_{pid}"):
-                    delete_patient(pid)
-                    st.success("Patient deleted.")
-                    st.experimental_rerun()
-
-# ---------- RUN ----------
-if not st.session_state.logged_in:
-    login_ui()
-else:
-    main_ui()
+    # -------------------- DELETE VISIT --------------------
+    elif menu == "Delete Visit":
+        st.header("❌ Delete Visit")
+        q = st.text_input("Search patient by Name or ID")
+        patients = list_patients(q)
+        if not patients:
+            st.info("No patients found.")
+        else:
+            options = {f"{r['patient_id']} — {r['name']}": r["id"] for r in patients}
+            sel = st.selectbox("Select patient", [""] + list(options.keys()))
+            if sel:
+                pid = options[sel]
+                visits = get_visits(pid)
+                if not visits:
+                    st.info("No visits found for this patient.")
+                else:
+                    st.markdown("### Visit History")
+                    for v in visits:
+                        with st.expander(f"{v['visit_date']} — {v['treatment'] if v['treatment'] else ''}"):
+                            st.write(f"**Medications:** {v['medications'] if v['medications'] else ''}")
+                            st.write(f"**Next Appointment
