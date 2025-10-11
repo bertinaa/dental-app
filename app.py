@@ -2,8 +2,6 @@
 import streamlit as st
 import sqlite3
 from sqlite3 import Connection
-from datetime import datetime, date
-import pandas as pd
 
 # ---------- DATABASE ----------
 DB_PATH = "dental_app.db"
@@ -57,8 +55,8 @@ def add_patient(pid, name, fname, dob_str, addr):
     try:
         cur.execute("""
         INSERT INTO patients (patient_id, name, father_name, dob, address, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-        """, (pid, name, fname, dob_str, addr, datetime.utcnow().isoformat()))
+        VALUES (?, ?, ?, ?, ?, datetime('now'))
+        """, (pid, name, fname, dob_str, addr))
         conn.commit()
         return True, "Patient added."
     except sqlite3.IntegrityError:
@@ -120,8 +118,8 @@ def add_visit(pid, vdate_str, treat, meds, nexta_str, notes):
     cur = conn.cursor()
     cur.execute("""
     INSERT INTO visits (patient_db_id, visit_date, treatment, medications, next_appointment, notes, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (pid, vdate_str, treat, meds, nexta_str, notes, datetime.utcnow().isoformat()))
+    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    """, (pid, vdate_str, treat, meds, nexta_str, notes))
     conn.commit()
     conn.close()
 
@@ -157,7 +155,7 @@ def logout():
 
 # ---------- LOGIN ----------
 def login_ui():
-    st.title("🦷 Dental Clinic Login")
+    st.title("🦷 Santhi Dental Clinic Login")
     with st.form("login"):
         u = st.text_input("Username")
         p = st.text_input("Password", type="password")
@@ -186,25 +184,22 @@ def main_ui():
             pid = st.text_input("Patient ID (unique)")
             name = st.text_input("Patient Name")
             fname = st.text_input("Father's / Guardian's Name")
-            dob = st.date_input("Date of Birth", value=date.today())
-            dob_str = dob.strftime("%d/%m/%Y")
+            dob_str = st.text_input("Date of Birth (dd/mm/yyyy)", value="01/01/2000")
             addr = st.text_area("Address")
 
             st.subheader("Visit Details")
-            vdate = st.date_input("Visit Date", value=date.today())
-            vdate_str = vdate.strftime("%d/%m/%Y")
+            vdate_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
             treat = st.text_area("Treatment undergone")
             meds = st.text_area("Medications prescribed")
-            nexta = st.date_input("Next Appointment (optional)", value=None)
-            nexta_str = nexta.strftime("%d/%m/%Y") if nexta else ""
+            nexta_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
             notes = st.text_area("Notes (optional)")
 
             sub = st.form_submit_button("Save")
             if sub:
-                ok, msg = add_patient(pid.strip(), name.strip(), fname.strip(), dob_str, addr.strip())
+                ok, msg = add_patient(pid.strip(), name.strip(), fname.strip(), dob_str.strip(), addr.strip())
                 if ok:
                     pat = get_patient_by_id(pid.strip())
-                    add_visit(pat["id"], vdate_str, treat, meds, nexta_str, notes)
+                    add_visit(pat["id"], vdate_str.strip(), treat.strip(), meds.strip(), nexta_str.strip(), notes.strip())
                     st.success("Patient and visit saved.")
                 else:
                     st.warning(msg)
@@ -220,7 +215,7 @@ def main_ui():
                 "Patient ID": r["patient_id"],
                 "Name": r["name"],
                 "Father's Name": r["father_name"],
-                "DOB": r["dob"],  # Already stored as dd/mm/yyyy
+                "DOB": r["dob"],
                 "Address": r["address"],
                 "Last Visit": r["last_visit"]
             } for r in patients])
@@ -254,16 +249,14 @@ def main_ui():
                 st.markdown("---")
                 st.subheader("Add Follow-up Visit")
                 with st.form("add_visit"):
-                    vd = st.date_input("Visit date", value=date.today())
-                    vd_str = vd.strftime("%d/%m/%Y")
+                    vd_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
                     tr = st.text_area("Treatment")
                     md = st.text_area("Medications")
-                    nx = st.date_input("Next Appointment", value=None)
-                    nx_str = nx.strftime("%d/%m/%Y") if nx else ""
+                    nx_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
                     nt = st.text_area("Notes")
                     sub = st.form_submit_button("Add Visit")
                     if sub:
-                        add_visit(pid, vd_str, tr, md, nx_str, nt)
+                        add_visit(pid, vd_str.strip(), tr.strip(), md.strip(), nx_str.strip(), nt.strip())
                         st.success("Visit added.")
                         st.rerun()
 
