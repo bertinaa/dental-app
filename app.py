@@ -212,13 +212,14 @@ def main_ui():
             st.info("No patients found.")
         else:
             df = pd.DataFrame([{
-                "Patient ID": r["patient_id"],
-                "Name": r["name"],
-                "Father's Name": r["father_name"],
-                "DOB": r["dob"],
-                "Address": r["address"],
-                "Last Visit": r["last_visit"]
+            "Patient ID": r["patient_id"],
+            "Name": r["name"],
+            "Father's Name": r["father_name"],
+            "DOB": r["dob"],
+            "Address": r["address"],
+            "Last Visit": r["last_visit"] if r["last_visit"] else ""
             } for r in patients])
+
             st.dataframe(df, height=300)
 
             options = {f"{r['patient_id']} — {r['name']}": r["id"] for r in patients}
