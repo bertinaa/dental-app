@@ -208,7 +208,8 @@ if "username" not in st.session_state:
 def logout():
     st.session_state.logged_in = False
     st.session_state.username = None
-    st.experimental_rerun()
+    st.rerun()
+
 
 # ---------- LOGIN ----------
 def login_ui():
@@ -222,7 +223,8 @@ def login_ui():
                 st.session_state.logged_in = True
                 st.session_state.username = u
                 st.success("Logged in!")
-                st.experimental_rerun()
+                st.rerun()
+
             else:
                 st.error("Invalid credentials")
 
@@ -316,7 +318,8 @@ def main_ui():
                                 if st.confirm(f"Delete visit on {v['visit_date']}?"):
                                     delete_visit(v["id"])
                                     st.success("Visit deleted.")
-                                    st.experimental_rerun()
+                                    st.rerun()
+
                 else:
                     st.info("No visits yet.")
 
@@ -332,13 +335,15 @@ def main_ui():
                     if sub:
                         add_visit(pid, str(vd), tr, md, str(nx), nt, uid)
                         st.success("Visit added.")
-                        st.experimental_rerun()
+                        st.rerun()
+
 
                 if st.button(f"🗑️ Delete this patient and all visits", key=f"delp_{pid}"):
                     if st.confirm(f"Delete patient {p['name']} and all their visits?"):
                         delete_patient(pid)
                         st.success("Patient deleted.")
-                        st.experimental_rerun()
+                        st.rerun()
+
 
 # ---------- RUN ----------
 if not st.session_state.logged_in:
