@@ -212,6 +212,7 @@ def main_ui():
             st.info("No patients found.")
         else:
             # Robust DataFrame creation
+            import pandas as pd
             df = pd.DataFrame([{
                 "Patient ID": r["patient_id"] if r["patient_id"] else "",
                 "Name": r["name"] if r["name"] else "",
@@ -241,4 +242,32 @@ def main_ui():
                             st.write(f"**Notes:** {v['notes'] if v['notes'] else ''}")
                             if st.button(f"❌ Delete this visit (ID {v['id']})", key=f"delv_{v['id']}"):
                                 delete_visit(v["id"])
-                                st.success("Visit
+                                st.success("Visit deleted.")
+                                st.experimental_rerun()
+                else:
+                    st.info("No visits yet.")
+
+                st.markdown("---")
+                st.subheader("Add Follow-up Visit")
+                with st.form("add_visit"):
+                    vd_str = st.text_input("Visit Date (dd/mm/yyyy)", value="01/01/2000")
+                    tr = st.text_area("Treatment")
+                    md = st.text_area("Medications")
+                    nx_str = st.text_input("Next Appointment (dd/mm/yyyy)", value="")
+                    nt = st.text_area("Notes")
+                    sub = st.form_submit_button("Add Visit")
+                    if sub:
+                        add_visit(pid, vd_str.strip(), tr.strip(), md.strip(), nx_str.strip(), nt.strip())
+                        st.success("Visit added.")
+                        st.experimental_rerun()
+
+                if st.button(f"🗑️ Delete this patient and all visits", key=f"delp_{pid}"):
+                    delete_patient(pid)
+                    st.success("Patient deleted.")
+                    st.experimental_rerun()
+
+# ---------- RUN ----------
+if not st.session_state.logged_in:
+    login_ui()
+else:
+    main_ui()
