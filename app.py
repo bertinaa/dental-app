@@ -174,12 +174,10 @@ def login_ui():
         if s:
             if verify_admin(u, p):
                 st.session_state.logged_in = True
-                st.session_state.username = u
                 st.success("Logged in successfully!")
             else:
                 st.error("Invalid admin credentials.")
-    if st.session_state.logged_in:
-        main_ui()
+
 
 # ---------- MAIN ----------
 def main_ui():
