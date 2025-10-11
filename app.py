@@ -2,8 +2,6 @@
 import streamlit as st
 import sqlite3
 from sqlite3 import Connection
-import hashlib
-import uuid
 from datetime import datetime, date
 import pandas as pd
 
@@ -19,15 +17,6 @@ def init_db():
     conn = get_db()
     cur = conn.cursor()
     cur.execute("""
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT UNIQUE NOT NULL,
-        password_hash TEXT NOT NULL,
-        salt TEXT NOT NULL,
-        created_at TEXT NOT NULL
-    );
-    """)
-    cur.execute("""
     CREATE TABLE IF NOT EXISTS patients (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         patient_id TEXT UNIQUE NOT NULL,
@@ -35,7 +24,6 @@ def init_db():
         father_name TEXT,
         dob TEXT,
         address TEXT,
-        created_by INTEGER,
         created_at TEXT
     );
     """)
@@ -48,7 +36,6 @@ def init_db():
         medications TEXT,
         next_appointment TEXT,
         notes TEXT,
-        created_by INTEGER,
         created_at TEXT,
         FOREIGN KEY(patient_db_id) REFERENCES patients(id)
     );
@@ -56,63 +43,22 @@ def init_db():
     conn.commit()
     conn.close()
 
-def create_initial_admin():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT COUNT(*) as c FROM users")
-    if cur.fetchone()["c"] == 0:
-        add_user("admin", "admin123")
-    conn.close()
-
 # ---------- AUTH ----------
-def gen_salt():
-    return uuid.uuid4().hex
+ADMIN_USERNAME = "kavi"
+ADMIN_PASSWORD = "Kavi@123!"
 
-def hash_password(password, salt):
-    return hashlib.sha256((salt + password).encode()).hexdigest()
-
-def add_user(username, password):
-    conn = get_db()
-    cur = conn.cursor()
-    salt = gen_salt()
-    hashed = hash_password(password, salt)
-    try:
-        cur.execute("INSERT INTO users (username, password_hash, salt, created_at) VALUES (?, ?, ?, ?)",
-                    (username, hashed, salt, datetime.utcnow().isoformat()))
-        conn.commit()
-        return True
-    except sqlite3.IntegrityError:
-        return False
-    finally:
-        conn.close()
-
-def verify_user(username, password):
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT password_hash, salt FROM users WHERE username=?", (username,))
-    row = cur.fetchone()
-    conn.close()
-    if row:
-        return hash_password(password, row["salt"]) == row["password_hash"]
-    return False
-
-def get_user_id(username):
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT id FROM users WHERE username=?", (username,))
-    r = cur.fetchone()
-    conn.close()
-    return r["id"] if r else None
+def verify_admin(username, password):
+    return username == ADMIN_USERNAME and password == ADMIN_PASSWORD
 
 # ---------- PATIENTS ----------
-def add_patient(pid, name, fname, dob, addr, uid):
+def add_patient(pid, name, fname, dob, addr):
     conn = get_db()
     cur = conn.cursor()
     try:
         cur.execute("""
-        INSERT INTO patients (patient_id, name, father_name, dob, address, created_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (pid, name, fname, dob, addr, uid, datetime.utcnow().isoformat()))
+        INSERT INTO patients (patient_id, name, father_name, dob, address, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """, (pid, name, fname, dob, addr, datetime.utcnow().isoformat()))
         conn.commit()
         return True, "Patient added."
     except sqlite3.IntegrityError:
@@ -169,13 +115,13 @@ def delete_patient(dbid):
     conn.close()
 
 # ---------- VISITS ----------
-def add_visit(pid, vdate, treat, meds, nexta, notes, uid):
+def add_visit(pid, vdate, treat, meds, nexta, notes):
     conn = get_db()
     cur = conn.cursor()
     cur.execute("""
-    INSERT INTO visits (patient_db_id, visit_date, treatment, medications, next_appointment, notes, created_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """, (pid, vdate, treat, meds, nexta, notes, uid, datetime.utcnow().isoformat()))
+    INSERT INTO visits (patient_db_id, visit_date, treatment, medications, next_appointment, notes, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (pid, vdate, treat, meds, nexta, notes, datetime.utcnow().isoformat()))
     conn.commit()
     conn.close()
 
@@ -197,7 +143,6 @@ def delete_visit(vid):
 # ---------- INIT ----------
 st.set_page_config("Dental Clinic", layout="wide")
 init_db()
-create_initial_admin()
 
 # ---------- SESSION ----------
 if "logged_in" not in st.session_state:
@@ -210,7 +155,6 @@ def logout():
     st.session_state.username = None
     st.rerun()
 
-
 # ---------- LOGIN ----------
 def login_ui():
     st.title("🦷 Dental Clinic Login")
@@ -219,30 +163,13 @@ def login_ui():
         p = st.text_input("Password", type="password")
         s = st.form_submit_button("Login")
         if s:
-            if verify_user(u, p):
+            if verify_admin(u, p):
                 st.session_state.logged_in = True
                 st.session_state.username = u
-                st.success("Logged in!")
+                st.success("Logged in successfully!")
                 st.rerun()
-
             else:
-                st.error("Invalid credentials")
-
-    st.markdown("---")
-    with st.expander("Register New User"):
-        with st.form("reg"):
-            ru = st.text_input("New Username")
-            rp = st.text_input("New Password", type="password")
-            rp2 = st.text_input("Confirm Password", type="password")
-            sub = st.form_submit_button("Register")
-            if sub:
-                if not ru or not rp:
-                    st.error("All fields required.")
-                elif rp != rp2:
-                    st.error("Passwords do not match.")
-                else:
-                    ok = add_user(ru, rp)
-                    st.success("User created!" if ok else "Username exists.")
+                st.error("Invalid admin credentials.")
 
 # ---------- MAIN ----------
 def main_ui():
@@ -251,7 +178,6 @@ def main_ui():
     if st.sidebar.button("Logout"):
         logout()
 
-    uid = get_user_id(st.session_state.username)
     menu = st.sidebar.radio("Navigation", ["Home", "Log / Search Patients"])
 
     if menu == "Home":
@@ -260,22 +186,25 @@ def main_ui():
             pid = st.text_input("Patient ID (unique)")
             name = st.text_input("Patient Name")
             fname = st.text_input("Father's / Guardian's Name")
-            dob = st.date_input("Date of Birth", value=None)
+            dob = st.date_input("Date of Birth", value=date.today())
+            dob_str = dob.strftime("%d/%m/%Y")
             addr = st.text_area("Address")
 
             st.subheader("Visit Details")
             vdate = st.date_input("Visit Date", value=date.today())
+            vdate_str = vdate.strftime("%d/%m/%Y")
             treat = st.text_area("Treatment undergone")
             meds = st.text_area("Medications prescribed")
             nexta = st.date_input("Next Appointment (optional)", value=None)
+            nexta_str = nexta.strftime("%d/%m/%Y") if nexta else ""
             notes = st.text_area("Notes (optional)")
 
             sub = st.form_submit_button("Save")
             if sub:
-                ok, msg = add_patient(pid.strip(), name.strip(), fname.strip(), str(dob), addr.strip(), uid)
+                ok, msg = add_patient(pid.strip(), name.strip(), fname.strip(), dob_str, addr.strip())
                 if ok:
                     pat = get_patient_by_id(pid.strip())
-                    add_visit(pat["id"], str(vdate), treat, meds, str(nexta), notes, uid)
+                    add_visit(pat["id"], vdate_str, treat, meds, nexta_str, notes)
                     st.success("Patient and visit saved.")
                 else:
                     st.warning(msg)
@@ -315,10 +244,9 @@ def main_ui():
                             st.write(f"**Next Appointment:** {v['next_appointment']}")
                             st.write(f"**Notes:** {v['notes']}")
                             if st.button(f"❌ Delete this visit (ID {v['id']})", key=f"delv_{v['id']}"):
-                                if st.confirm(f"Delete visit on {v['visit_date']}?"):
-                                    delete_visit(v["id"])
-                                    st.success("Visit deleted.")
-                                    st.rerun()
+                                delete_visit(v["id"])
+                                st.success("Visit deleted.")
+                                st.rerun()
 
                 else:
                     st.info("No visits yet.")
@@ -327,23 +255,22 @@ def main_ui():
                 st.subheader("Add Follow-up Visit")
                 with st.form("add_visit"):
                     vd = st.date_input("Visit date", value=date.today())
+                    vd_str = vd.strftime("%d/%m/%Y")
                     tr = st.text_area("Treatment")
                     md = st.text_area("Medications")
                     nx = st.date_input("Next Appointment", value=None)
+                    nx_str = nx.strftime("%d/%m/%Y") if nx else ""
                     nt = st.text_area("Notes")
                     sub = st.form_submit_button("Add Visit")
                     if sub:
-                        add_visit(pid, str(vd), tr, md, str(nx), nt, uid)
+                        add_visit(pid, vd_str, tr, md, nx_str, nt)
                         st.success("Visit added.")
                         st.rerun()
 
-
                 if st.button(f"🗑️ Delete this patient and all visits", key=f"delp_{pid}"):
-                    if st.confirm(f"Delete patient {p['name']} and all their visits?"):
-                        delete_patient(pid)
-                        st.success("Patient deleted.")
-                        st.rerun()
-
+                    delete_patient(pid)
+                    st.success("Patient deleted.")
+                    st.rerun()
 
 # ---------- RUN ----------
 if not st.session_state.logged_in:
