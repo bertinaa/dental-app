@@ -288,4 +288,15 @@ def main_ui():
                     for v in visits:
                         with st.expander(f"{v['visit_date']} — {v['treatment'] if v['treatment'] else ''}"):
                             st.write(f"**Medications:** {v['medications'] if v['medications'] else ''}")
-                            st.write(f"**Next Appointment
+                            st.write(f"**Next Appointment:** {v['next_appointment'] if v['next_appointment'] else ''}")
+                            st.write(f"**Notes:** {v['notes'] if v['notes'] else ''}")
+                            if st.button(f"Delete Visit ID {v['id']}", key=f"delv_{v['id']}"):
+                                delete_visit(v["id"])
+                                st.success("Visit deleted.")
+                                st.experimental_rerun()
+
+# ---------- RUN ----------
+if not st.session_state.logged_in:
+    login_ui()
+else:
+    main_ui()
