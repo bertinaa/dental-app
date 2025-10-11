@@ -157,12 +157,6 @@ init_db()
 # ---------- SESSION ----------
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
-if "username" not in st.session_state:
-    st.session_state.username = None
-
-def logout():
-    st.session_state.logged_in = False
-    st.session_state.username = None
 
 # ---------- LOGIN ----------
 def login_ui():
@@ -178,18 +172,15 @@ def login_ui():
             else:
                 st.error("Invalid admin credentials.")
 
-
 # ---------- MAIN ----------
 def main_ui():
     st.sidebar.title("Dental Clinic")
-    st.sidebar.write(f"👤 {st.session_state.username}")
     if st.sidebar.button("Logout"):
-        logout()
+        st.session_state.logged_in = False
         st.experimental_rerun()
 
     menu = st.sidebar.radio("Options", ["Add New Patient", "Update Existing Patient", "Delete Visit"])
     import pandas as pd
-
     today_str = datetime.today().strftime("%d/%m/%Y")
 
     # -------------------- ADD NEW PATIENT --------------------
@@ -267,7 +258,6 @@ def main_ui():
                         if vd_str.strip() and (tr.strip() or md.strip() or nx_str.strip() or nt.strip()):
                             add_visit(pid, vd_str.strip(), tr.strip(), md.strip(), nx_str.strip(), nt.strip())
                         st.success("Patient info updated and visit added.")
-                        st.experimental_rerun()
 
     # -------------------- DELETE VISIT --------------------
     elif menu == "Delete Visit":
@@ -294,10 +284,9 @@ def main_ui():
                             if st.button(f"Delete Visit ID {v['id']}", key=f"delv_{v['id']}"):
                                 delete_visit(v["id"])
                                 st.success("Visit deleted.")
-                                st.experimental_rerun()
 
 # ---------- RUN ----------
-if not st.session_state.logged_in:
-    login_ui()
-else:
+if st.session_state.logged_in:
     main_ui()
+else:
+    login_ui()
